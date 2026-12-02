@@ -23,6 +23,9 @@
   .state.open{color:#052e16;background:var(--green)}
   .state.closed{color:var(--sub);border-color:var(--border)}
   .updated{font-size:.7rem;color:var(--sub);margin-top:4px}
+  .kidlink{margin-top:9px;font-size:.78rem}
+  .kidlink a{display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(220,38,38,.14);border:1px solid rgba(220,38,38,.55);color:#fca5a5;text-decoration:none}
+  .kidlink a:hover{background:rgba(220,38,38,.25);color:#fff}
   .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:14px 0 4px}
   .tile{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:9px 11px;text-align:center}
   .tile b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}
@@ -35,7 +38,13 @@
   .chip .n{opacity:.7;margin-left:4px;font-size:.7rem}
   h2{font-size:.86rem;font-weight:600;color:var(--sub);margin:20px 0 8px;letter-spacing:.03em}
   .list{background:var(--card);border:1px solid var(--border);border-radius:13px;overflow:hidden}
-  .ride{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:9px 13px;border-top:1px solid var(--border);font-size:.86rem}
+  .ride{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:9px 13px;border-top:1px solid var(--border);font-size:.86rem;cursor:pointer;transition:background .15s}
+  .ride:hover{background:rgba(59,130,246,.10)}
+  .ride:focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
+  .ride.sel{background:rgba(247,209,23,.12);box-shadow:inset 3px 0 0 #f7d117}
+  .mapstatus{font-size:.75rem;color:var(--sub);margin:2px 0 6px;line-height:1.5}
+  .pin.pulse{animation:pinPulse 1.1s ease-in-out 4;z-index:999}
+  @keyframes pinPulse{0%,100%{outline:0 solid rgba(247,209,23,.0)}50%{outline:5px solid rgba(247,209,23,.95)}}
   .ride:first-child{border-top:0}
   .ride .nm{min-width:0}
   .ride .nm b{font-weight:600}
@@ -101,25 +110,27 @@
     <h1><span class="flag" aria-hidden="true"></span>鈴鹿賽車場 モートピア 即時狀況<small>Suzuka Circuit</small></h1>
     <div class="hours" id="hours">載入中…</div>
     <div class="updated" id="updated"></div>
+    <p class="kidlink"><a href="kid120">未夠 120cm 小童攻略：邊 29 項玩得、點行 →</a></p>
   </header>
 
   <div class="tiles" id="tiles"></div>
 
   <div class="controls">
     <button class="chip active" data-filter="all">全部設施<span class="n" data-n="all"></span></button>
-    <button class="chip" data-filter="route">你行程指定<span class="n" data-n="route"></span></button>
+    <button class="chip" data-filter="kid">120cm 以下可玩<span class="n" data-n="kid"></span></button>
     <button class="chip" data-filter="short">≤15 分<span class="n" data-n="short"></span></button>
     <button class="chip" data-filter="long">30 分以上<span class="n" data-n="long"></span></button>
   </div>
 
   <h2>園區地圖（等候時間 + 你目前位置）</h2>
+  <div class="mapstatus" id="mapstatus">點下面任何設施，地圖會跳去該位置並彈出資料。</div>
   <div id="map"></div>
   <div class="legend">
     <span><i style="background:#15803d"></i>≤14 分</span>
     <span><i style="background:#b45309"></i>15–29 分</span>
     <span><i style="background:#b91c1c"></i>30 分以上／運休</span>
     <span><i style="background:#475569"></i>未公佈</span>
-    <span><i style="background:#fca5a5"></i>你行程指定（紅框）</span>
+    <span><i style="background:#fca5a5"></i>身高 120cm 以上（紅框）</span>
     <span><i style="background:#334155"></i>園區設施</span>
     <span>點擊睇位置來源（官方數位地圖／OpenStreetMap）</span>
   </div>
@@ -150,6 +161,8 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const state = { filter: 'all' };
+  // 官方乘車條件：身高 120cm 以上不可乘（⑮夢想卡丁-R ㉕險峰過山車 ㉙GP摩托過山車 ㉚決鬥GP）
+  const KID_NO = new Set(['⑮', '㉕', '㉙', '㉚']);
   let DATA = null;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
@@ -190,11 +203,64 @@
     const series = seriesFor(a.no || a.name);
     const spark = series.filter((v) => v !== null && v !== undefined).length >= 2
       ? `<div class="spark"><span class="strend">${esc(sparkLabel(series))}</span>${sparkSVG(series)}</div>` : '';
-    return `<div class="ride">
-      <div class="nm"><b>${esc(a.no)} ${esc(a.name)}</b>${a.nameZh ? `<span class="zh">${esc(a.nameZh)}</span>` : ''}${a.isRoute ? '<span class="route">你行程指定</span>' : ''}
+    return `<div class="ride" data-no="${esc(a.no)}" role="button" tabindex="0" title="點擊在地圖顯示位置">
+      <div class="nm"><b>${esc(a.no)} ${esc(a.name)}</b>${a.nameZh ? `<span class="zh">${esc(a.nameZh)}</span>` : ''}${KID_NO.has(a.no) ? '<span class="route">120cm 以上</span>' : ''}
         ${a.nameEn ? `<span class="en">${esc(a.nameEn)}</span>` : ''}
         ${a.rideMin ? `<span class="meta">乗車時間 ${esc(a.rideMin)}</span>` : ''}</div>
       ${badge}${spark}</div>`;
+  }
+
+  // 點列表 → 地圖跳到該設施並彈出資料
+  function focusFacility(no) {
+    const st = $('#mapstatus');
+    const a = (DATA.attractions || []).find((x) => x.no === no);
+    if (!a) return;
+    document.querySelectorAll('.ride.sel').forEach((e) => e.classList.remove('sel'));
+    const row = document.querySelector(`.ride[data-no="${no}"]`);
+    if (row) row.classList.add('sel');
+    if (!map) return;
+    const mapEl = $('#map');
+    if (mapEl) mapEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!a.lat) {
+      if (st) st.innerHTML = `<b>${esc(a.no)} ${esc(a.name)}</b>：官方未提供座標，地圖上冇位置標記。`;
+      return;
+    }
+    const ll = [a.lat, a.lon];
+    const mk = markersByNo[no];
+    const jump = () => {
+      map.setView(ll, Math.max(map.getZoom(), 18), { animate: true });
+      if (mk) mk.openPopup();
+    };
+    document.querySelectorAll('.pin.pulse').forEach((e) => e.classList.remove('pulse'));
+    const mark = () => {
+      jump();
+      const el = mk && mk.getElement && mk.getElement();
+      const pin = el && el.querySelector('.pin');
+      if (pin) pin.classList.add('pulse');
+    };
+    if (mk && pinLayer && typeof pinLayer.zoomToShowLayer === 'function') {
+      try { pinLayer.zoomToShowLayer(mk, mark); } catch (e) { mark(); }
+    } else { mark(); }
+    if (st) st.innerHTML = `地圖已跳到 <b>${esc(a.no)} ${esc(a.name)}</b>${a.nameZh ? `（${esc(a.nameZh)}）` : ''} — 閃動標記就係位置`
+      + `；座標來源：${esc(a.geoLabel || 'OpenStreetMap')}${a.geoArea ? '（官方只公佈分區，圖示為分區中心，非精確位置）' : ''}`;
+  }
+
+  function bindRowClicks() {
+    const list = $('#list');
+    if (!list || list.dataset.bound) return;
+    list.dataset.bound = '1';
+    const go = (e) => {
+      const row = e.target.closest('.ride[data-no]');
+      if (row) focusFacility(row.dataset.no);
+    };
+    list.addEventListener('click', go);
+    list.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target.closest('.ride[data-no]');
+      if (!row) return;
+      e.preventDefault();
+      focusFacility(row.dataset.no);
+    });
   }
 
   function render() {
@@ -202,17 +268,18 @@
     const all = DATA.attractions || [];
     const counts = {
       all: all.length,
-      route: all.filter((a) => a.isRoute).length,
+      kid: all.filter((a) => !KID_NO.has(a.no)).length,
       short: all.filter((a) => a.wait != null && a.wait <= 15).length,
       long: all.filter((a) => a.wait != null && a.wait >= 30).length,
     };
     document.querySelectorAll('.chip .n').forEach((el) => { el.textContent = counts[el.dataset.n] ?? ''; });
     let rows = all.slice();
-    if (state.filter === 'route') rows = rows.filter((a) => a.isRoute);
+    if (state.filter === 'kid') rows = rows.filter((a) => !KID_NO.has(a.no));
     if (state.filter === 'short') rows = rows.filter((a) => a.wait != null && a.wait <= 15);
     if (state.filter === 'long') rows = rows.filter((a) => a.wait != null && a.wait >= 30);
     $('#list').innerHTML = rows.length ? rows.map(rideHTML).join('')
       : '<div class="box">冇符合條件嘅設施。</div>';
+    bindRowClicks();
     if (map) drawMap();
   }
 
@@ -251,6 +318,7 @@
 
   // ── 地圖（Leaflet + OSM；座標由 build_geo.py 生成，來源 OpenStreetMap）──
   let map = null, pinLayer = null, facLayer = null, meMarker = null, meAcc = null, meCtlBtn = null, locCtlAdded = false;
+  let markersByNo = {};   // 設施編號 → Leaflet marker（點列表即跳去該位置）
 
   let closedState = false;
 
@@ -292,7 +360,7 @@
       facLayer = L.layerGroup().addTo(map);
       if (!locCtlAdded) { locCtlAdded = true; new LocCtl().addTo(map); }
     }
-    pinLayer.clearLayers(); facLayer.clearLayers();
+    pinLayer.clearLayers(); facLayer.clearLayers(); markersByNo = {};
     const closed = !(DATA.park || {}).open;
     closedState = closed;
     let located = 0;
@@ -301,16 +369,18 @@
       located++;
       const cls = closed ? 'none' : (a.wait == null ? 'none' : a.wait >= 30 ? 'long' : a.wait >= 15 ? 'mid' : 'short');
       const label = closed ? '—' : (a.wait == null ? '?' : a.wait === 0 ? '即入' : `${a.wait}′`);
-      L.marker([a.lat, a.lon], {
-        icon: L.divIcon({ className: '', html: `<span class="pin ${cls}${a.isRoute ? ' route' : ''}${a.geoApprox ? ' est' : ''}">${esc(label)}</span>`, iconSize: [30, 18], iconAnchor: [15, 9] }),
+      const mk = L.marker([a.lat, a.lon], {
+        icon: L.divIcon({ className: '', html: `<span class="pin ${cls}${KID_NO.has(a.no) ? ' route' : ''}${a.geoApprox ? ' est' : ''}">${esc(label)}</span>`, iconSize: [30, 18], iconAnchor: [15, 9] }),
         title: `${a.no} ${a.name}`,
-      }).addTo(pinLayer).bindPopup(
+      });
+      mk.addTo(pinLayer).bindPopup(
         `<b>${esc(a.no)} ${esc(a.name)}</b>${a.nameZh ? `　<span style="color:#fbbf24">${esc(a.nameZh)}</span>` : ''}<br>${esc(a.nameEn || '')}<br>`
         + (closed ? '園區已閉園' : (a.wait == null ? '官方未公佈等候時間' : a.wait === 0 ? '開放・即時可入' : `等候 ${a.wait} 分以内`))
         + (a.rideMin ? `<br>乗車時間 ${esc(a.rideMin)}` : '')
-        + (a.isRoute ? '<br><b>你行程指定</b>' : '')
+        + (KID_NO.has(a.no) ? '<br><b>身高 120cm 以上，不可乘</b>' : '')
         + (`<br><span style="opacity:.75">位置：${esc(a.geoLabel || 'OpenStreetMap')}</span>`)
         + (a.geoArea ? '<br><span style="opacity:.75">（官方只公佈所屬分區，圖示為該區中心，非實際位置）</span>' : ''));
+      markersByNo[a.no] = mk;
     });
     (g.facilities || []).forEach((f) => {
       L.marker([f.lat, f.lon], {
@@ -321,8 +391,8 @@
     if (note) {
       const sb = g.sourceBreakdown || {};
       note.innerHTML = `已定位 <b>${located}/${g.total}</b> 項機動遊戲 — 官方數位地圖 ${sb.official ?? '—'}、Google 地圖 ${sb.gmaps ?? '—'}、OpenStreetMap ${sb.osm ?? '—'}、官方分區中心 ${sb.area ?? 0}`
-        + `（座標來源：${esc(g.source)}）。<b>虛線框</b>＝位置為近似／分區中心，唔係實際位置；紅框＝你行程指定。`
-        + `點太多時會先聚成<span style="color:#e5e7eb">灰色圓圈</span>（數字＝幾個），<b>拉近就散開</b>、撳圓圈即放大；紅圈＝入面有你行程指定嘅設施。`;
+        + `（座標來源：${esc(g.source)}）。<b>虛線框</b>＝位置為近似／分區中心，唔係實際位置；紅框＝身高 120cm 以上、不可乘。`
+        + `點太多時會先聚成<span style="color:#e5e7eb">灰色圓圈</span>（數字＝幾個），<b>拉近就散開</b>、撳圓圈即放大；紅圈＝入面有身高 120cm 以上嘅設施。`;
     }
   }
 
